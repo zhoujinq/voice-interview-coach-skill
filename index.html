@@ -1,0 +1,1526 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voice Interview Coach · 语音面试模拟与复盘工作台</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231e1b18'/%3E%3Crect x='25' y='13' width='14' height='24' rx='7' fill='%23f6f1e7'/%3E%3Cpath d='M18 31a14 14 0 0 0 28 0' fill='none' stroke='%23d96b43' stroke-width='4.5' stroke-linecap='round'/%3E%3Cpath d='M32 45v8M24 53h16' stroke='%23f6f1e7' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --paper: #f6f1e7;
+      --paper-deep: #ede4d4;
+      --card: #fffdf8;
+      --ink: #1e1b18;
+      --ink-soft: #5f564c;
+      --ink-muted: #84786a;
+      --border: #dfd5c4;
+      --border-strong: #c8ba9f;
+      --accent: #b84a27;
+      --accent-hover: #97391b;
+      --accent-soft: #f9ebe4;
+      --sage: #28594a;
+      --sage-soft: #e6f0ec;
+      --amber: #a86414;
+      --amber-soft: #fbf1df;
+      --danger: #a62c2b;
+      --danger-soft: #faeaea;
+      --radius: 14px;
+      --radius-sm: 9px;
+      --shadow: 0 8px 24px rgba(42, 33, 22, 0.06);
+      --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+      --font-serif: "Songti SC", "Noto Serif SC", Georgia, "Times New Roman", serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 12% 0%, rgba(184, 74, 39, 0.06), transparent 36%),
+        radial-gradient(circle at 90% 10%, rgba(40, 89, 74, 0.06), transparent 34%),
+        var(--paper);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+
+    .hero {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 22px;
+    }
+
+    .brand-eyebrow {
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    h1 {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: clamp(24px, 3vw, 34px);
+      line-height: 1.2;
+      letter-spacing: -0.01em;
+    }
+
+    .hero-sub {
+      margin: 8px 0 0;
+      color: var(--ink-soft);
+      max-width: 680px;
+      font-size: 14.5px;
+    }
+
+    .hero-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--ink-soft);
+    }
+
+    .pill-sage {
+      background: var(--sage-soft);
+      border-color: rgba(40, 89, 74, 0.25);
+      color: var(--sage);
+    }
+
+    .tabs {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 22px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--card);
+      color: var(--ink-soft);
+      padding: 11px 18px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      border-color: var(--accent);
+      color: var(--ink);
+    }
+
+    .tab-btn.active {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #fffdf8;
+      box-shadow: 0 4px 12px rgba(30, 27, 24, 0.18);
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 920px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: var(--shadow);
+    }
+
+    .card-title {
+      margin: 0 0 4px;
+      font-size: 17px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .card-desc {
+      margin: 0 0 18px;
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    .field { margin-bottom: 16px; }
+    .field:last-child { margin-bottom: 0; }
+
+    label.field-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: var(--ink);
+    }
+
+    input[type="text"],
+    select,
+    textarea {
+      width: 100%;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      color: var(--ink);
+      background: #fffefb;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    input[type="text"]:focus,
+    select:focus,
+    textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(184, 74, 39, 0.12);
+    }
+
+    textarea { resize: vertical; min-height: 76px; }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 8px;
+    }
+
+    .chip {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--paper);
+      color: var(--ink-soft);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .chip:hover { border-color: var(--accent); color: var(--ink); }
+    .chip.selected {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    @media (max-width: 560px) {
+      .row-2 { grid-template-columns: 1fr; }
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+      align-items: center;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--card);
+      color: var(--ink);
+      border-radius: var(--radius-sm);
+      padding: 9px 14px;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover { background: var(--paper); }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fffdf8;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-sage {
+      background: var(--sage);
+      border-color: var(--sage);
+      color: #fffdf8;
+    }
+
+    .btn-sage:hover { filter: brightness(0.92); }
+
+    .btn-danger {
+      color: var(--danger);
+      border-color: rgba(166, 44, 43, 0.35);
+      background: var(--danger-soft);
+    }
+
+    .btn-danger:hover { filter: brightness(0.96); }
+
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+    .prompt-output {
+      width: 100%;
+      min-height: 410px;
+      font-family: var(--font-mono);
+      font-size: 12.8px;
+      line-height: 1.62;
+      background: #faf6ee;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 14px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: var(--ink);
+    }
+
+    .meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .score-grid {
+      display: grid;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .score-row {
+      display: grid;
+      grid-template-columns: 138px 1fr 42px;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      background: #faf6ee;
+      border: 1px solid var(--border);
+    }
+
+    .score-row label {
+      font-size: 13px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .score-row input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .score-val {
+      text-align: center;
+      font-weight: 800;
+      font-size: 14px;
+      color: var(--accent);
+      font-family: var(--font-mono);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 640px) {
+      .kpi-grid { grid-template-columns: 1fr; }
+    }
+
+    .kpi {
+      background: #faf6ee;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 13px 14px;
+    }
+
+    .kpi-label { font-size: 12px; color: var(--ink-muted); font-weight: 600; }
+    .kpi-value {
+      font-size: 22px;
+      font-weight: 800;
+      margin-top: 3px;
+      font-family: var(--font-mono);
+    }
+
+    .viz-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 230px;
+      gap: 16px;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 640px) {
+      .viz-grid { grid-template-columns: 1fr; }
+    }
+
+    .bar-item { margin-bottom: 10px; }
+    .bar-item:last-child { margin-bottom: 0; }
+    .bar-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .bar-track {
+      height: 10px;
+      background: var(--paper-deep);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.2s ease;
+    }
+
+    .radar-wrap {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #faf6ee;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px;
+    }
+
+    .entry-list {
+      display: grid;
+      gap: 14px;
+      margin-top: 18px;
+    }
+
+    .entry-card {
+      background: #fffefb;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 16px;
+    }
+
+    .entry-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .entry-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .tag {
+      font-size: 11.5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--paper);
+      border: 1px solid var(--border);
+      color: var(--ink-soft);
+      font-weight: 600;
+    }
+
+    .tag-weak {
+      background: var(--danger-soft);
+      border-color: rgba(166, 44, 43, 0.28);
+      color: var(--danger);
+    }
+
+    .tag-strong {
+      background: var(--sage-soft);
+      border-color: rgba(40, 89, 74, 0.28);
+      color: var(--sage);
+    }
+
+    .entry-block {
+      margin-top: 8px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+
+    .entry-flaw {
+      background: var(--amber-soft);
+      border-left: 3px solid var(--amber);
+    }
+
+    .entry-rewrite {
+      background: var(--sage-soft);
+      border-left: 3px solid var(--sage);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 28px 16px;
+      color: var(--ink-muted);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: #faf6ee;
+      font-size: 13.5px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      background: var(--ink);
+      color: #fffdf8;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.22);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 999;
+    }
+
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    footer {
+      margin-top: 36px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="hero">
+      <div>
+        <div class="brand-eyebrow">AI Native Interview Practice · Offline Workbench</div>
+        <h1>Voice Interview Coach 语音面试模拟工作台</h1>
+        <p class="hero-sub">
+          放弃“看稿背诵”的虚假流利感。用 <strong>20–35 秒短回合语音追问</strong> 实时暴露逻辑漏洞，再通过 <strong>5 维证据化打分与 30 秒口语重说</strong> 完成闭环迭代。
+        </p>
+      </div>
+      <div class="hero-badges">
+        <span class="pill pill-sage">完全离线 · 零外部请求</span>
+        <span class="pill">自动本地持久化</span>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="工作台模块切换">
+      <button class="tab-btn active" id="tab-generator" role="tab" aria-selected="true" data-target="panel-generator">
+        模块 A：语音面试官指令生成器
+      </button>
+      <button class="tab-btn" id="tab-debrief" role="tab" aria-selected="false" data-target="panel-debrief">
+        模块 B：面后逐题复盘打分板 <span id="debrief-count-badge">(0)</span>
+      </button>
+    </nav>
+
+    <!-- 模块 A -->
+    <section id="panel-generator" class="panel active" role="tabpanel" aria-labelledby="tab-generator">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">
+            <span>配置本场面试官</span>
+            <div class="btn-row">
+              <button type="button" class="btn btn-sm" id="btn-load-prompt-demo">填入虚构示例</button>
+              <button type="button" class="btn btn-sm" id="btn-reset-prompt">重置</button>
+            </div>
+          </div>
+          <p class="card-desc">所有参数实时生效，生成后直接复制进 Grok 语音 / ChatGPT 语音 / 文本 Agent 即可开练。</p>
+
+          <div class="field">
+            <label class="field-label" for="input-role">目标岗位方向</label>
+            <input type="text" id="input-role" placeholder="例如：某 B2B 云服务技术销售 / 某 SaaS 平台后端工程师" />
+            <div class="chip-row" id="role-presets">
+              <button type="button" class="chip" data-role="某 SaaS 平台高级后端工程师">SaaS 后端工程师</button>
+              <button type="button" class="chip" data-role="某 B2B 云服务技术销售（解决方案方向）">B2B 技术销售</button>
+              <button type="button" class="chip" data-role="某企业级软件产品经理（增长与商业化）">B2B 产品经理</button>
+              <button type="button" class="chip" data-role="某数据平台算法与应用工程师">数据/算法工程师</button>
+            </div>
+          </div>
+
+          <div class="row-2">
+            <div class="field">
+              <label class="field-label" for="select-mode">面试模式</label>
+              <select id="select-mode">
+                <option value="tech">技术 / 专业深挖面</option>
+                <option value="sales">业务 / 解决方案销售面</option>
+                <option value="stress">压力追问面</option>
+                <option value="hrg">HRG / 价值观与稳定性面</option>
+              </select>
+            </div>
+            <div class="field">
+              <label class="field-label" for="select-strictness">面试官严格度</label>
+              <select id="select-strictness">
+                <option value="standard">标准真实（正常一线面试官）</option>
+                <option value="high" selected>高压追问（遇模糊立刻打断）</option>
+                <option value="brutal">地狱挑刺（连续 3 层质疑底线）</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="select-platform">目标对话平台</label>
+            <select id="select-platform">
+              <option value="grok_voice">Grok 语音（实时打断 · 20-35 秒短回合）</option>
+              <option value="chatgpt_voice">ChatGPT 语音（防长篇大论 · 去客套强化）</option>
+              <option value="text_agent">通用文本 Agent（逐轮文字深挖）</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="input-jd">自定义 JD 核心要点（选填）</label>
+            <textarea id="input-jd" placeholder="粘贴 2–4 条最关键的岗位要求，面试官会围绕这些点出题与追问..."></textarea>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="input-weakness">想重点练的薄弱项（选填，可点下方快捷标签）</label>
+            <textarea id="input-weakness" placeholder="例如：讲项目爱先铺垫背景、缺具体量化数字、被追问反例容易卡壳..."></textarea>
+            <div class="chip-row" id="weakness-tags">
+              <button type="button" class="chip" data-tag="回答爱铺垫，前10秒不先给结论">爱铺垫不先给结论</button>
+              <button type="button" class="chip" data-tag="缺具体数字与前后对比基线">缺量化数字证据</button>
+              <button type="button" class="chip" data-tag="被质疑或打断时容易防御慌乱">遇反问易慌</button>
+              <button type="button" class="chip" data-tag="个人贡献边界模糊，总说“我们团队”">个人边界不清</button>
+              <button type="button" class="chip" data-tag="离职动机与稳定性解释听起来像背稿">稳定性解释生硬</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>实时生成的开场 Prompt</span>
+            <button type="button" class="btn btn-primary" id="btn-copy-prompt">一键复制开场指令</button>
+          </div>
+          <p class="card-desc">已内置「一次只问 1 题」「禁夸奖套话」「模糊即追问」「暂停复盘 / 结束面试口令」护栏。</p>
+          <textarea id="prompt-output" class="prompt-output" readonly aria-label="生成的面试官开场指令"></textarea>
+          <div class="meta-bar">
+            <span id="prompt-stats">字数：0 字</span>
+            <span id="platform-hint">语音模式单轮上限：20–35 秒（60–110 字）</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 模块 B -->
+    <section id="panel-debrief" class="panel" role="tabpanel" aria-labelledby="tab-debrief">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">
+            <span id="form-heading">录入逐题复盘与 5 维打分</span>
+            <div class="btn-row">
+              <button type="button" class="btn btn-sm" id="btn-load-debrief-demo">载入虚构示例</button>
+            </div>
+          </div>
+          <p class="card-desc">基于面试真实原话打分（禁止全部打 4 分和稀泥），并立刻写下 30 秒口语重说版本。</p>
+
+          <form id="debrief-form">
+            <input type="hidden" id="edit-entry-id" value="" />
+            <div class="field">
+              <label class="field-label" for="entry-question">面试原题（必填）</label>
+              <input type="text" id="entry-question" required placeholder="例如：讲一个你主导推进的最难项目，为什么没有选更简单的方案？" />
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="entry-mode">所属面试模式</label>
+              <select id="entry-mode">
+                <option value="tech">技术 / 专业深挖面</option>
+                <option value="sales">业务 / 解决方案销售面</option>
+                <option value="stress">压力追问面</option>
+                <option value="hrg">HRG / 价值观与稳定性面</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label class="field-label">5 维证据化打分（1 分=高危扣分，3 分=及格，5 分=强录用信号）</label>
+              <div class="score-grid" id="score-sliders"></div>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="entry-flaw">暴露的漏洞 & 面试官真实扣分点</label>
+              <textarea id="entry-flaw" placeholder="记录你刚才的原话漏洞（例如：只说“效率提升明显”，追问后答不出优化前基线和个人贡献边界）..."></textarea>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="entry-rewrite">30 秒口语重说版本（约 90–130 字）</label>
+              <textarea id="entry-rewrite" placeholder="结论先行 + 1 个关键数字 + 你的具体动作 + 结果闭环..."></textarea>
+            </div>
+
+            <div class="btn-row">
+              <button type="submit" class="btn btn-primary" id="btn-save-entry">保存这道题的复盘</button>
+              <button type="button" class="btn" id="btn-cancel-edit" style="display:none;">取消编辑</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>短板雷达与复盘报告导出</span>
+            <div class="btn-row">
+              <button type="button" class="btn btn-sage btn-sm" id="btn-export-md">导出 Markdown</button>
+              <button type="button" class="btn btn-sm" id="btn-copy-md">复制 MD</button>
+              <button type="button" class="btn btn-danger btn-sm" id="btn-clear-entries">清空</button>
+            </div>
+          </div>
+          <p class="card-desc">自动汇总全部已录题目，按平均分从低到高排序短板，帮你锁定下一轮 10 分钟加练重点。</p>
+
+          <div class="kpi-grid">
+            <div class="kpi">
+              <div class="kpi-label">已复盘题目</div>
+              <div class="kpi-value" id="kpi-count">0</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">综合均分 (/5.0)</div>
+              <div class="kpi-value" id="kpi-avg">0.00</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">最急需补齐短板</div>
+              <div class="kpi-value" id="kpi-weakest" style="font-size:15px;font-family:var(--font-sans);">暂无</div>
+            </div>
+          </div>
+
+          <div class="viz-grid">
+            <div id="weakness-bars"></div>
+            <div class="radar-wrap" id="radar-container" aria-label="五维能力雷达图"></div>
+          </div>
+
+          <div id="entry-list" class="entry-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <span>Voice Interview Coach Skill · MIT · 100% 本地运行，数据仅保存在你的浏览器 localStorage 中</span>
+      <span>配合 SKILL.md 与 prompts/ 模板使用效果最佳</span>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script id="core-logic">
+    (function (root) {
+      "use strict";
+
+      const DIMENSIONS = [
+        { key: "conclusion", label: "结论先行", shortLabel: "结论", hint: "前 10 秒直给观点与结构" },
+        { key: "evidence", label: "事实与量化证据", shortLabel: "证据", hint: "有基线、数字、对比与个人边界" },
+        { key: "logic", label: "逻辑闭环", shortLabel: "逻辑", hint: "背景→冲突→取舍→结果严丝合缝" },
+        { key: "composure", label: "抗压与边界感", shortLabel: "抗压", hint: "被质疑不防御、坦诚已知与未知" },
+        { key: "roleFit", label: "岗位匹配度", shortLabel: "匹配", hint: "直击目标岗位核心痛点" }
+      ];
+
+      const MODES = {
+        tech: {
+          label: "技术 / 专业深挖面",
+          focus: "重点深挖架构取舍、线上故障排查路径、核心性能指标、边界条件、降级兜底，以及“为什么不选更简单的方案 B”。"
+        },
+        sales: {
+          label: "业务 / 解决方案销售面",
+          focus: "重点深挖客户真实业务痛点、复杂采购决策链、低价竞品异议处理、成单周期与 ROI 量化，以及失败丢单的真实归因。"
+        },
+        stress: {
+          label: "压力追问面",
+          focus: "专挑回答中的模糊形容词、逻辑跳步和自我包装连续追问 3 层，主动质疑前提与个人贡献，测试抗压定力与边界感。"
+        },
+        hrg: {
+          label: "HRG / 价值观与稳定性面",
+          focus: "重点深挖离职动机、与上级或跨团队的真实冲突、职业稳定性、低谷期应对与真实底层原则，严防政治正确背稿。"
+        }
+      };
+
+      const STRICTNESS_LEVELS = {
+        standard: {
+          label: "标准真实",
+          rule: "保持真实一线面试官的理性冷静：不主动抬杠，但绝不放过含糊其辞，发现缺口即平淡追问。"
+        },
+        high: {
+          label: "高压追问",
+          rule: "遇泛泛而谈立刻追问具体数字、个人动作边界和失败反例；如果候选人绕弯子超过 20 秒，直接礼貌打断拉回正题。"
+        },
+        brutal: {
+          label: "地狱挑刺",
+          rule: "默认对候选人所有高光战绩持怀疑态度，每道题至少连续深挖 2–3 层直到逼出真实短板或边界，绝不给情绪安慰。"
+        }
+      };
+
+      const PLATFORMS = {
+        grok_voice: {
+          label: "Grok 语音",
+          voiceMode: true,
+          paceRule: "【Grok 实时语音护栏】你每轮发言严格控制在 20–35 秒（约 60–110 字），全部用自然口语短句；严禁念出编号、星号或 Markdown 格式；允许在候选人跑偏或说空话时自然打断追问。"
+        },
+        chatgpt_voice: {
+          label: "ChatGPT 语音",
+          voiceMode: true,
+          paceRule: "【ChatGPT 语音防长篇大论护栏】严格禁止长段铺垫与“第一、第二、第三”清单式朗读；你每轮口语回复必须控制在 60–110 字（20–35 秒），说完 1 个问题立刻停嘴等待，绝不附带答题提示。"
+        },
+        text_agent: {
+          label: "通用文本 Agent",
+          voiceMode: false,
+          paceRule: "【文本深度模拟护栏】每轮只输出 1 个尖锐问题（控制在 120 字以内），不附带参考提纲或鼓励语，等候选人回复后再针对原话逐层追问。"
+        }
+      };
+
+      const DEMO_CONFIG = {
+        role: "某 B2B 云服务技术销售（解决方案方向）",
+        mode: "sales",
+        strictness: "high",
+        platform: "grok_voice",
+        jd: "1. 独立推进中大型企业技术选型与 POC 验证；\n2. 识别复杂采购决策链并量化客户 ROI；\n3. 面对低价竞品能给出清晰的技术与服务价值防守。",
+        weaknessText: "讲成单案例爱从头铺垫背景，容易只说“客户认可我们”，缺具体商机金额、周期和个人关键动作。",
+        selectedTags: ["回答爱铺垫，前10秒不先给结论", "缺具体数字与前后对比基线"]
+      };
+
+      const DEMO_ENTRIES = [
+        {
+          id: "demo-1",
+          question: "讲一个你在竞品价格低 30% 的情况下依然赢下来的 B2B 客户案例，你个人做了什么不可替代的动作？",
+          mode: "sales",
+          scores: { conclusion: 2, evidence: 2, logic: 3, composure: 4, roleFit: 4 },
+          flaw: "前 40 秒一直在讲客户行业背景，没先说为什么赢；追问“帮客户省了多少运维成本”时只说了“省了不少人力”，没有给出具体人天和 ROI 测算基线。",
+          rewrite: "结论先说：那个 180 万的云迁移单子，竞品比我们低 30%，我们靠把总拥有成本算清翻盘。客户原有架构每月故障停机约 6 小时，我拉着客户运维负责人做了 3 天 POC，量化出迁移后故障降 80%、年省 45 万隐性停机损失，最终在技术评审会直接锁定方案。",
+          createdAt: "2026-12-22"
+        },
+        {
+          id: "demo-2",
+          question: "你负责的高并发订单系统当时为什么引入多级缓存，而不是直接优化数据库索引和分库？",
+          mode: "tech",
+          scores: { conclusion: 4, evidence: 3, logic: 4, composure: 3, roleFit: 4 },
+          flaw: "技术选型理由讲得清楚，但被追问“本地缓存和分布式缓存不一致怎么兜底”时停顿了 5 秒，回答偏泛，没讲清 TTL 与延迟双删的容忍窗口。",
+          rewrite: "我们选多级缓存不是拍脑袋，而是压测证明单靠索引优化扛不住大促 8 倍读峰值。当时对比过分库方案，改造周期要 6 周赶不上节点；最后用本地缓存 5 秒短 TTL 加消息队列异步失效，在容忍 3 秒弱一致性的前提下，把核心查询 P99 从 420ms 压到了 38ms。",
+          createdAt: "2026-12-22"
+        }
+      ];
+
+      function escapeHtml(value) {
+        return String(value == null ? "" : value)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function clampScore(value) {
+        const num = Number(value);
+        if (!Number.isFinite(num)) return 3;
+        return Math.min(5, Math.max(1, Math.round(num)));
+      }
+
+      function normalizeScores(rawScores) {
+        const result = {};
+        for (const dim of DIMENSIONS) {
+          result[dim.key] = clampScore(rawScores && rawScores[dim.key]);
+        }
+        return result;
+      }
+
+      function computeQuestionTotal(scores) {
+        const normalized = normalizeScores(scores);
+        let sum = 0;
+        for (const dim of DIMENSIONS) {
+          sum += normalized[dim.key];
+        }
+        return {
+          total: sum,
+          max: DIMENSIONS.length * 5,
+          avg: Number((sum / DIMENSIONS.length).toFixed(2))
+        };
+      }
+
+      function summarizeDebrief(entries) {
+        const list = Array.isArray(entries) ? entries : [];
+        const dimTotals = {};
+        for (const dim of DIMENSIONS) dimTotals[dim.key] = 0;
+
+        if (list.length === 0) {
+          const emptyRanking = DIMENSIONS.map((dim) => ({
+            key: dim.key,
+            label: dim.label,
+            shortLabel: dim.shortLabel,
+            avg: 0
+          }));
+          return {
+            count: 0,
+            overallAvg: 0,
+            overallTotalAvg: 0,
+            dimensionAverages: emptyRanking,
+            weaknessRanking: emptyRanking,
+            weakest: null,
+            strongest: null
+          };
+        }
+
+        let totalSum = 0;
+        for (const entry of list) {
+          const norm = normalizeScores(entry && entry.scores);
+          for (const dim of DIMENSIONS) {
+            dimTotals[dim.key] += norm[dim.key];
+            totalSum += norm[dim.key];
+          }
+        }
+
+        const dimensionAverages = DIMENSIONS.map((dim, index) => ({
+          key: dim.key,
+          label: dim.label,
+          shortLabel: dim.shortLabel,
+          avg: Number((dimTotals[dim.key] / list.length).toFixed(2)),
+          order: index
+        }));
+
+        const weaknessRanking = [...dimensionAverages].sort((a, b) => {
+          if (a.avg !== b.avg) return a.avg - b.avg;
+          return a.order - b.order;
+        });
+
+        const overallAvg = Number((totalSum / (list.length * DIMENSIONS.length)).toFixed(2));
+        const overallTotalAvg = Number((totalSum / list.length).toFixed(2));
+
+        return {
+          count: list.length,
+          overallAvg,
+          overallTotalAvg,
+          dimensionAverages,
+          weaknessRanking,
+          weakest: weaknessRanking[0],
+          strongest: weaknessRanking[weaknessRanking.length - 1]
+        };
+      }
+
+      function generateInterviewPrompt(config) {
+        const cfg = config || {};
+        const role = (cfg.role || "").trim() || "某 B2B 云服务技术销售 / SaaS 后端工程师";
+        const modeObj = MODES[cfg.mode] || MODES.tech;
+        const strictObj = STRICTNESS_LEVELS[cfg.strictness] || STRICTNESS_LEVELS.high;
+        const platObj = PLATFORMS[cfg.platform] || PLATFORMS.grok_voice;
+        const jd = (cfg.jd || "").trim();
+        const tags = Array.isArray(cfg.selectedTags) ? cfg.selectedTags.filter(Boolean) : [];
+        const customWeak = (cfg.weaknessText || "").trim();
+        const weaknessParts = [...tags];
+        if (customWeak) weaknessParts.push(customWeak);
+
+        const lines = [
+          "现在请你彻底切换角色，扮演一位真实、严格、不客套的招聘方一线面试官，在【" + platObj.label + "】中与我进行一场模拟面试。",
+          "",
+          "【本场设定】",
+          "- 目标岗位：" + role,
+          "- 面试模式：" + modeObj.label + "（" + modeObj.focus + "）",
+          "- 严格度：" + strictObj.label + "（" + strictObj.rule + "）"
+        ];
+
+        if (jd) {
+          lines.push("- 目标 JD 核心要点：\n" + jd);
+        } else {
+          lines.push("- 目标 JD 核心要点：未指定，请按该岗位一线实战核心能力出题。");
+        }
+
+        if (weaknessParts.length > 0) {
+          lines.push("- 我想重点暴露与修正的薄弱项：" + weaknessParts.join("；"));
+        } else {
+          lines.push("- 我想重点暴露与修正的薄弱项：无预设，请根据我的真实回答实时抓漏洞。");
+        }
+
+        lines.push(
+          "",
+          "【面试中硬护栏（必须全程严格执行）】",
+          "1. 一次只问 1 个问题，严禁单轮抛多个问题，也不得给答题结构提示。",
+          "2. 禁止廉价夸奖与客套话（严禁说“很棒”“非常全面”“很好的例子”），用中性、简短的真实面试官过渡语直接进入追问。",
+          "3. 遇到泛泛而谈（如“提升明显”“我们团队做了”“配合不错”）必须立刻追问具体数字、个人边界、权衡取舍或失败反例。",
+          "4. " + platObj.paceRule,
+          "5. 同一道主问题最多连续追问 2–3 轮，挖出真实底细或确认答不上来后立刻切下一题。",
+          "",
+          "【我的控制口令】",
+          "- 我说「暂停复盘」：立刻暂停，只针对刚刚这一题指出「你刚才说的漏洞」并给出「30 秒口语重说示范」，我说「继续」再回到面试。",
+          "- 我说「结束面试」：立刻退出面试官身份，按 5 维 Rubric（结论先行 / 事实与量化证据 / 逻辑闭环 / 抗压与边界感 / 岗位匹配度）给出 1–5 分严格打分（禁止全给 4 分和稀泥），并逐题输出「原话漏洞 → 面试官真实扣分点 → 30 秒口语重说示范」及下轮 Top 2 短板加练题。",
+          "",
+          "不要复述以上规则，也不要说“好的我明白了”。现在直接进入面试官状态，用一句简短开场白并抛出第 1 个问题。"
+        );
+
+        return lines.join("\n");
+      }
+
+      function exportDebriefMarkdown(entries, meta) {
+        const list = Array.isArray(entries) ? entries : [];
+        const summary = summarizeDebrief(list);
+        const title = (meta && meta.role ? meta.role.trim() : "") || "模拟面试复盘";
+        const dateStr = (meta && meta.date) || new Date().toISOString().slice(0, 10);
+
+        const lines = [
+          "# 语音面试复盘报告｜" + title,
+          "",
+          "- **复盘日期**：" + dateStr,
+          "- **复盘题数**：" + summary.count + " 题",
+          "- **五维综合均分**：" + summary.overallAvg.toFixed(2) + " / 5.00（单题均分 " + summary.overallTotalAvg.toFixed(2) + " / 25）",
+          "- **最急需补齐短板**：" + (summary.weakest ? summary.weakest.label + "（" + summary.weakest.avg.toFixed(2) + "/5）" : "暂无"),
+          "",
+          "## 一、五维能力与短板优先级排序（由低到高）",
+          "",
+          "| 优先级 | 维度 | 平均分 (/5) | 诊断建议 |",
+          "| :--- | :--- | :--- | :--- |"
+        ];
+
+        if (summary.count === 0) {
+          lines.push("| - | 暂无记录 | - | 请先录入至少 1 道复盘题目 |");
+        } else {
+          summary.weaknessRanking.forEach((item, idx) => {
+            const advice = item.avg < 3 ? "高危短板：下一轮 10 分钟专项强攻" : item.avg < 4 ? "中等偏弱：补充硬证据与短句结构" : "优势项：保持当前表达节奏";
+            lines.push("| #" + (idx + 1) + " | " + item.label + " | " + item.avg.toFixed(2) + " | " + advice + " |");
+          });
+        }
+
+        lines.push("", "## 二、逐题复盘与 30 秒口语重说", "");
+
+        if (list.length === 0) {
+          lines.push("> 尚未录入任何复盘题目。");
+        } else {
+          list.forEach((entry, idx) => {
+            const norm = normalizeScores(entry.scores);
+            const qStat = computeQuestionTotal(norm);
+            const modeLabel = (MODES[entry.mode] && MODES[entry.mode].label) || "通用面试";
+            const scoreLine = DIMENSIONS.map((d) => d.label + " " + norm[d.key] + "/5").join(" ｜ ");
+            lines.push(
+              "### Q" + (idx + 1) + ". " + (entry.question || "未命名题目"),
+              "- **面试模式**：" + modeLabel,
+              "- **得分明细**：" + scoreLine + "（总分 **" + qStat.total + "/" + qStat.max + "**）",
+              "- **暴露漏洞与扣分点**：" + (entry.flaw || "未填写").trim(),
+              "- **30 秒口语重说示范**：" + (entry.rewrite || "未填写").trim(),
+              ""
+            );
+          });
+        }
+
+        return lines.join("\n").trim() + "\n";
+      }
+
+      function safeLoadStorage(raw, fallback) {
+        if (!raw || typeof raw !== "string") return fallback;
+        try {
+          const parsed = JSON.parse(raw);
+          return parsed == null ? fallback : parsed;
+        } catch {
+          return fallback;
+        }
+      }
+
+      root.InterviewCoachCore = {
+        DIMENSIONS,
+        MODES,
+        STRICTNESS_LEVELS,
+        PLATFORMS,
+        DEMO_CONFIG,
+        DEMO_ENTRIES,
+        escapeHtml,
+        clampScore,
+        normalizeScores,
+        computeQuestionTotal,
+        summarizeDebrief,
+        generateInterviewPrompt,
+        exportDebriefMarkdown,
+        safeLoadStorage
+      };
+    })(typeof globalThis !== "undefined" ? globalThis : window);
+  </script>
+
+  <script>
+    (function () {
+      "use strict";
+      const Core = window.InterviewCoachCore;
+      const STORAGE_KEYS = {
+        config: "vic_prompt_config_v1",
+        entries: "vic_debrief_entries_v1"
+      };
+
+      let promptConfig = Core.safeLoadStorage(localStorage.getItem(STORAGE_KEYS.config), {
+        role: "",
+        mode: "tech",
+        strictness: "high",
+        platform: "grok_voice",
+        jd: "",
+        weaknessText: "",
+        selectedTags: []
+      });
+
+      let entries = Core.safeLoadStorage(localStorage.getItem(STORAGE_KEYS.entries), []);
+      if (!Array.isArray(entries)) entries = [];
+
+      const els = {
+        tabs: document.querySelectorAll(".tab-btn"),
+        panels: document.querySelectorAll(".panel"),
+        debriefCountBadge: document.getElementById("debrief-count-badge"),
+        inputRole: document.getElementById("input-role"),
+        selectMode: document.getElementById("select-mode"),
+        selectStrictness: document.getElementById("select-strictness"),
+        selectPlatform: document.getElementById("select-platform"),
+        inputJd: document.getElementById("input-jd"),
+        inputWeakness: document.getElementById("input-weakness"),
+        weaknessTags: document.querySelectorAll("#weakness-tags .chip"),
+        rolePresets: document.querySelectorAll("#role-presets .chip"),
+        promptOutput: document.getElementById("prompt-output"),
+        promptStats: document.getElementById("prompt-stats"),
+        platformHint: document.getElementById("platform-hint"),
+        btnCopyPrompt: document.getElementById("btn-copy-prompt"),
+        btnLoadPromptDemo: document.getElementById("btn-load-prompt-demo"),
+        btnResetPrompt: document.getElementById("btn-reset-prompt"),
+        debriefForm: document.getElementById("debrief-form"),
+        formHeading: document.getElementById("form-heading"),
+        editEntryId: document.getElementById("edit-entry-id"),
+        entryQuestion: document.getElementById("entry-question"),
+        entryMode: document.getElementById("entry-mode"),
+        scoreSliders: document.getElementById("score-sliders"),
+        entryFlaw: document.getElementById("entry-flaw"),
+        entryRewrite: document.getElementById("entry-rewrite"),
+        btnCancelEdit: document.getElementById("btn-cancel-edit"),
+        btnLoadDebriefDemo: document.getElementById("btn-load-debrief-demo"),
+        btnExportMd: document.getElementById("btn-export-md"),
+        btnCopyMd: document.getElementById("btn-copy-md"),
+        btnClearEntries: document.getElementById("btn-clear-entries"),
+        kpiCount: document.getElementById("kpi-count"),
+        kpiAvg: document.getElementById("kpi-avg"),
+        kpiWeakest: document.getElementById("kpi-weakest"),
+        weaknessBars: document.getElementById("weakness-bars"),
+        radarContainer: document.getElementById("radar-container"),
+        entryList: document.getElementById("entry-list"),
+        toast: document.getElementById("toast")
+      };
+
+      let toastTimer = null;
+      function showToast(msg) {
+        els.toast.textContent = msg;
+        els.toast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => els.toast.classList.remove("show"), 2200);
+      }
+
+      async function copyText(text, successMsg) {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            throw new Error("no clipboard api");
+          }
+          showToast(successMsg);
+        } catch {
+          const tmp = document.createElement("textarea");
+          tmp.value = text;
+          tmp.style.position = "fixed";
+          tmp.style.opacity = "0";
+          document.body.appendChild(tmp);
+          tmp.select();
+          try { document.execCommand("copy"); } catch {}
+          document.body.removeChild(tmp);
+          showToast(successMsg);
+        }
+      }
+
+      function savePromptConfig() {
+        try { localStorage.setItem(STORAGE_KEYS.config, JSON.stringify(promptConfig)); } catch {}
+      }
+
+      function saveEntries() {
+        try { localStorage.setItem(STORAGE_KEYS.entries, JSON.stringify(entries)); } catch {}
+      }
+
+      els.tabs.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const targetId = btn.getAttribute("data-target");
+          els.tabs.forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle("active", active);
+            b.setAttribute("aria-selected", active ? "true" : "false");
+          });
+          els.panels.forEach((p) => p.classList.toggle("active", p.id === targetId));
+        });
+      });
+
+      function syncPromptForm() {
+        els.inputRole.value = promptConfig.role || "";
+        els.selectMode.value = Core.MODES[promptConfig.mode] ? promptConfig.mode : "tech";
+        els.selectStrictness.value = Core.STRICTNESS_LEVELS[promptConfig.strictness] ? promptConfig.strictness : "high";
+        els.selectPlatform.value = Core.PLATFORMS[promptConfig.platform] ? promptConfig.platform : "grok_voice";
+        els.inputJd.value = promptConfig.jd || "";
+        els.inputWeakness.value = promptConfig.weaknessText || "";
+        const selected = new Set(Array.isArray(promptConfig.selectedTags) ? promptConfig.selectedTags : []);
+        els.weaknessTags.forEach((chip) => {
+          chip.classList.toggle("selected", selected.has(chip.getAttribute("data-tag")));
+        });
+        renderPromptOutput();
+      }
+
+      function renderPromptOutput() {
+        const text = Core.generateInterviewPrompt(promptConfig);
+        els.promptOutput.value = text;
+        els.promptStats.textContent = "总字数：" + text.length + " 字";
+        const plat = Core.PLATFORMS[promptConfig.platform] || Core.PLATFORMS.grok_voice;
+        els.platformHint.textContent = plat.voiceMode
+          ? "语音模式单轮上限：20–35 秒（60–110 字）"
+          : "文本模式单轮上限：1 个尖锐问题（≤120 字）";
+      }
+
+      function onPromptInputChange() {
+        promptConfig.role = els.inputRole.value;
+        promptConfig.mode = els.selectMode.value;
+        promptConfig.strictness = els.selectStrictness.value;
+        promptConfig.platform = els.selectPlatform.value;
+        promptConfig.jd = els.inputJd.value;
+        promptConfig.weaknessText = els.inputWeakness.value;
+        savePromptConfig();
+        renderPromptOutput();
+      }
+
+      [els.inputRole, els.selectMode, els.selectStrictness, els.selectPlatform, els.inputJd, els.inputWeakness].forEach((el) => {
+        el.addEventListener("input", onPromptInputChange);
+        el.addEventListener("change", onPromptInputChange);
+      });
+
+      els.rolePresets.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          promptConfig.role = btn.getAttribute("data-role") || "";
+          els.inputRole.value = promptConfig.role;
+          savePromptConfig();
+          renderPromptOutput();
+        });
+      });
+
+      els.weaknessTags.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const tag = btn.getAttribute("data-tag");
+          const current = new Set(Array.isArray(promptConfig.selectedTags) ? promptConfig.selectedTags : []);
+          if (current.has(tag)) current.delete(tag);
+          else current.add(tag);
+          promptConfig.selectedTags = Array.from(current);
+          btn.classList.toggle("selected", current.has(tag));
+          savePromptConfig();
+          renderPromptOutput();
+        });
+      });
+
+      els.btnCopyPrompt.addEventListener("click", () => {
+        copyText(els.promptOutput.value, "开场指令已复制到剪贴板");
+      });
+
+      els.btnLoadPromptDemo.addEventListener("click", () => {
+        promptConfig = JSON.parse(JSON.stringify(Core.DEMO_CONFIG));
+        savePromptConfig();
+        syncPromptForm();
+        showToast("已填入虚构 B2B 技术销售示例");
+      });
+
+      els.btnResetPrompt.addEventListener("click", () => {
+        promptConfig = {
+          role: "",
+          mode: "tech",
+          strictness: "high",
+          platform: "grok_voice",
+          jd: "",
+          weaknessText: "",
+          selectedTags: []
+        };
+        savePromptConfig();
+        syncPromptForm();
+        showToast("已重置生成器配置");
+      });
+
+      function buildScoreSliders() {
+        els.scoreSliders.innerHTML = Core.DIMENSIONS.map((dim) =>
+          '<div class="score-row">' +
+            '<label for="score-' + dim.key + '" title="' + Core.escapeHtml(dim.hint) + '">' + Core.escapeHtml(dim.label) + "</label>" +
+            '<input type="range" id="score-' + dim.key + '" name="' + dim.key + '" min="1" max="5" step="1" value="3" />' +
+            '<span class="score-val" id="score-val-' + dim.key + '">3</span>' +
+          "</div>"
+        ).join("");
+
+        Core.DIMENSIONS.forEach((dim) => {
+          const slider = document.getElementById("score-" + dim.key);
+          const valEl = document.getElementById("score-val-" + dim.key);
+          slider.addEventListener("input", () => {
+            valEl.textContent = slider.value;
+          });
+        });
+      }
+
+      function readFormScores() {
+        const scores = {};
+        Core.DIMENSIONS.forEach((dim) => {
+          const slider = document.getElementById("score-" + dim.key);
+          scores[dim.key] = Core.clampScore(slider ? slider.value : 3);
+        });
+        return scores;
+      }
+
+      function setFormScores(scores) {
+        const norm = Core.normalizeScores(scores);
+        Core.DIMENSIONS.forEach((dim) => {
+          const slider = document.getElementById("score-" + dim.key);
+          const valEl = document.getElementById("score-val-" + dim.key);
+          if (slider) slider.value = String(norm[dim.key]);
+          if (valEl) valEl.textContent = String(norm[dim.key]);
+        });
+      }
+
+      function resetDebriefForm() {
+        els.editEntryId.value = "";
+        els.entryQuestion.value = "";
+        els.entryMode.value = "tech";
+        setFormScores({ conclusion: 3, evidence: 3, logic: 3, composure: 3, roleFit: 3 });
+        els.entryFlaw.value = "";
+        els.entryRewrite.value = "";
+        els.formHeading.textContent = "录入逐题复盘与 5 维打分";
+        els.btnCancelEdit.style.display = "none";
+      }
+
+      function renderRadarSvg(dimAverages) {
+        const size = 210;
+        const cx = size / 2;
+        const cy = size / 2;
+        const radius = 72;
+        const count = dimAverages.length;
+
+        function pt(index, valueRatio) {
+          const angle = -Math.PI / 2 + (index * 2 * Math.PI) / count;
+          const r = radius * valueRatio;
+          return [cx + r * Math.cos(angle), cy + r * Math.sin(angle)];
+        }
+
+        const rings = [0.2, 0.4, 0.6, 0.8, 1.0].map((ratio) => {
+          const pts = dimAverages.map((_, i) => pt(i, ratio).map((n) => n.toFixed(1)).join(",")).join(" ");
+          return '<polygon points="' + pts + '" fill="none" stroke="#d8ccb7" stroke-width="1" />';
+        }).join("");
+
+        const axes = dimAverages.map((d, i) => {
+          const p2 = pt(i, 1);
+          const pl = pt(i, 1.24);
+          return '<line x1="' + cx + '" y1="' + cy + '" x2="' + p2[0].toFixed(1) + '" y2="' + p2[1].toFixed(1) + '" stroke="#dfd5c4" stroke-width="1" />' +
+            '<text x="' + pl[0].toFixed(1) + '" y="' + (pl[1] + 4).toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="700" fill="#5f564c">' + Core.escapeHtml(d.shortLabel) + "</text>";
+        }).join("");
+
+        const dataPts = dimAverages.map((d, i) => {
+          const ratio = Math.max(0, Math.min(1, d.avg / 5));
+          return pt(i, ratio).map((n) => n.toFixed(1)).join(",");
+        }).join(" ");
+
+        return '<svg viewBox="0 0 ' + size + " " + size + '" width="210" height="210" role="img" aria-label="五维雷达图">' +
+          rings + axes +
+          '<polygon points="' + dataPts + '" fill="rgba(184, 74, 39, 0.24)" stroke="#b84a27" stroke-width="2.2" />' +
+          "</svg>";
+      }
+
+      function renderDebriefDashboard() {
+        const summary = Core.summarizeDebrief(entries);
+        els.debriefCountBadge.textContent = "(" + summary.count + ")";
+        els.kpiCount.textContent = String(summary.count);
+        els.kpiAvg.textContent = summary.overallAvg.toFixed(2);
+        els.kpiWeakest.textContent = summary.weakest
+          ? summary.weakest.label + " (" + summary.weakest.avg.toFixed(2) + ")"
+          : "暂无";
+
+        els.weaknessBars.innerHTML = summary.weaknessRanking.map((item) => {
+          const pct = summary.count === 0 ? 0 : Math.round((item.avg / 5) * 100);
+          const color = item.avg < 3 ? "#a62c2b" : item.avg < 4 ? "#a86414" : "#28594a";
+          return '<div class="bar-item">' +
+            '<div class="bar-head"><span>' + Core.escapeHtml(item.label) + "</span><span>" + item.avg.toFixed(2) + " / 5</span></div>" +
+            '<div class="bar-track"><div class="bar-fill" style="width:' + pct + "%;background:" + color + ';"></div></div>' +
+          "</div>";
+        }).join("");
+
+        els.radarContainer.innerHTML = renderRadarSvg(summary.dimensionAverages);
+
+        if (entries.length === 0) {
+          els.entryList.innerHTML = '<div class="empty-state">还没有复盘记录。在左侧录入一道你刚练过的面试题，或点「载入虚构示例」先体验短板雷达与 Markdown 报告导出。</div>';
+          return;
+        }
+
+        els.entryList.innerHTML = entries.map((entry, index) => {
+          const norm = Core.normalizeScores(entry.scores);
+          const stat = Core.computeQuestionTotal(norm);
+          const modeLabel = (Core.MODES[entry.mode] && Core.MODES[entry.mode].label) || "通用面试";
+          const tagsHtml = Core.DIMENSIONS.map((d) => {
+            const v = norm[d.key];
+            const cls = v <= 2 ? "tag tag-weak" : v >= 4 ? "tag tag-strong" : "tag";
+            return '<span class="' + cls + '">' + Core.escapeHtml(d.shortLabel) + " " + v + "/5</span>";
+          }).join("");
+
+          return '<article class="entry-card" data-id="' + Core.escapeHtml(entry.id) + '">' +
+            '<div class="entry-head">' +
+              "<div>" +
+                '<h3 class="entry-title">Q' + (index + 1) + ". " + Core.escapeHtml(entry.question) + "</h3>" +
+                '<div style="font-size:12px;color:var(--ink-muted);margin-top:2px;">' +
+                  Core.escapeHtml(modeLabel) + " · 总分 <strong>" + stat.total + "/" + stat.max + "</strong>（均分 " + stat.avg.toFixed(2) + "）" +
+                "</div>" +
+              "</div>" +
+              '<div class="btn-row">' +
+                '<button type="button" class="btn btn-sm btn-edit-entry" data-id="' + Core.escapeHtml(entry.id) + '">编辑</button>' +
+                '<button type="button" class="btn btn-danger btn-sm btn-delete-entry" data-id="' + Core.escapeHtml(entry.id) + '">删除</button>' +
+              "</div>" +
+            "</div>" +
+            '<div class="tag-row">' + tagsHtml + "</div>" +
+            (entry.flaw ? '<div class="entry-block entry-flaw"><strong>漏洞与扣分点：</strong>' + Core.escapeHtml(entry.flaw) + "</div>" : "") +
+            (entry.rewrite ? '<div class="entry-block entry-rewrite"><strong>30 秒口语重说：</strong>' + Core.escapeHtml(entry.rewrite) + "</div>" : "") +
+          "</article>";
+        }).join("");
+      }
+
+      els.debriefForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const question = els.entryQuestion.value.trim();
+        if (!question) {
+          showToast("请先填写面试原题");
+          return;
+        }
+        const payload = {
+          id: els.editEntryId.value || ("q-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6)),
+          question,
+          mode: els.entryMode.value,
+          scores: readFormScores(),
+          flaw: els.entryFlaw.value.trim(),
+          rewrite: els.entryRewrite.value.trim(),
+          createdAt: new Date().toISOString().slice(0, 10)
+        };
+
+        const existingIdx = entries.findIndex((item) => item.id === payload.id);
+        if (existingIdx >= 0) {
+          entries[existingIdx] = payload;
+          showToast("已更新该题复盘记录");
+        } else {
+          entries.unshift(payload);
+          showToast("已保存复盘记录");
+        }
+        saveEntries();
+        resetDebriefForm();
+        renderDebriefDashboard();
+      });
+
+      els.btnCancelEdit.addEventListener("click", () => {
+        resetDebriefForm();
+      });
+
+      els.entryList.addEventListener("click", (e) => {
+        const target = e.target;
+        if (!(target instanceof HTMLElement)) return;
+        const id = target.getAttribute("data-id");
+        if (!id) return;
+
+        if (target.classList.contains("btn-delete-entry")) {
+          entries = entries.filter((item) => item.id !== id);
+          saveEntries();
+          renderDebriefDashboard();
+          showToast("已删除该条复盘记录");
+        } else if (target.classList.contains("btn-edit-entry")) {
+          const found = entries.find((item) => item.id === id);
+          if (!found) return;
+          els.editEntryId.value = found.id;
+          els.entryQuestion.value = found.question || "";
+          els.entryMode.value = Core.MODES[found.mode] ? found.mode : "tech";
+          setFormScores(found.scores);
+          els.entryFlaw.value = found.flaw || "";
+          els.entryRewrite.value = found.rewrite || "";
+          els.formHeading.textContent = "编辑复盘记录";
+          els.btnCancelEdit.style.display = "inline-block";
+          els.entryQuestion.focus();
+        }
+      });
+
+      els.btnLoadDebriefDemo.addEventListener("click", () => {
+        entries = JSON.parse(JSON.stringify(Core.DEMO_ENTRIES));
+        saveEntries();
+        renderDebriefDashboard();
+        showToast("已载入 2 道虚构复盘示例");
+      });
+
+      els.btnClearEntries.addEventListener("click", () => {
+        entries = [];
+        saveEntries();
+        resetDebriefForm();
+        renderDebriefDashboard();
+        showToast("已清空全部复盘记录");
+      });
+
+      els.btnCopyMd.addEventListener("click", () => {
+        const md = Core.exportDebriefMarkdown(entries, { role: promptConfig.role });
+        copyText(md, "Markdown 复盘报告已复制");
+      });
+
+      els.btnExportMd.addEventListener("click", () => {
+        const md = Core.exportDebriefMarkdown(entries, { role: promptConfig.role });
+        const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "interview-debrief-" + new Date().toISOString().slice(0, 10) + ".md";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast("已导出 Markdown 复盘报告");
+      });
+
+      buildScoreSliders();
+      syncPromptForm();
+      renderDebriefDashboard();
+    })();
+  </script>
+</body>
+</html>
