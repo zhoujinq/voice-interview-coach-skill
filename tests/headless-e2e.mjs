@@ -32,6 +32,12 @@ function startStaticServer() {
 }
 
 async function run() {
+  await runViewport({ width: 1280, height: 900 }, "desktop");
+  await runViewport({ width: 390, height: 844 }, "mobile");
+  console.log("Headless Chrome E2E PASSED on desktop + mobile: 0 console errors, 0 pageerrors, 0 404s, 0 external requests, XSS blocked, localStorage verified, module C drill + trend verified.");
+}
+
+async function runViewport(viewport, label) {
   const { server, url } = await startStaticServer();
   const browser = await chromium.launch({
     executablePath: "/usr/bin/google-chrome",
@@ -45,7 +51,7 @@ async function run() {
   const externalRequests = [];
 
   try {
-    const context = await browser.newContext();
+    const context = await browser.newContext({ viewport });
     const page = await context.newPage();
 
     page.on("console", (msg) => {
@@ -117,12 +123,109 @@ async function run() {
     await page.click("#btn-copy-md");
     await page.waitForSelector("#toast.show");
 
+
+    // v0.2.0 trend chart in module B (demo has 2 entries)
+    await page.click("#btn-load-debrief-demo");
+    assert.equal(await page.locator("#trend-container svg.trend-svg polyline").count(), 2, "trend chart must draw 2 lines");
+    assert.equal(await page.locator("#trend-container .trend-avg-dot").count(), 2);
+    assert.equal(await page.locator("#trend-verdict").getAttribute("data-convergence"), "converging");
+    assert.match(await page.locator("#trend-avg-delta").textContent(), /^\+0\.60$/);
+    const mdText = await page.evaluate(() => window.InterviewCoachCore.exportDebriefMarkdown(
+      window.InterviewCoachCore.DEMO_ENTRIES, { drills: [window.InterviewCoachCore.DEMO_DRILL] }));
+    assert.match(mdText, /历次复盘趋势对比/);
+    assert.match(mdText, /口语演练口癖统计/);
+
+    // v0.2.0 module C
+    await page.click("#tab-drill");
+    await page.waitForSelector("#panel-drill.active");
+    assert.equal(await page.locator("#timer-remaining").textContent(), "00:30");
+    await page.click('.timer-preset[data-seconds="60"]');
+    assert.equal(await page.locator("#timer-remaining").textContent(), "01:00");
+
+    await page.click("#btn-timer-start");
+    await page.waitForFunction(() => window.__vicTimer.getState().elapsedMs > 300);
+    assert.equal(await page.evaluate(() => window.__vicTimer.getState().running), true);
+    await page.click("#btn-timer-pause");
+    const pausedAt = await page.evaluate(() => window.__vicTimer.getState().elapsedMs);
+    await page.waitForTimeout(400);
+    const stillPaused = await page.evaluate(() => window.__vicTimer.getState().elapsedMs);
+    assert.equal(await page.evaluate(() => window.__vicTimer.getState().running), false);
+    assert.ok(Math.abs(stillPaused - pausedAt) < 50, "paused timer must not advance");
+    assert.equal(await page.locator("#timer-status").textContent(), "已暂停");
+
+    await page.evaluate(() => window.__vicTimer.setElapsedMs(31500));
+    assert.equal(await page.locator("#timer-face").getAttribute("data-pace-warning"), "true");
+    assert.match(await page.locator("#timer-pace").textContent(), /节奏预警/);
+    assert.equal(await page.locator("#timer-remaining").textContent(), "00:29");
+
+    await page.click("#btn-timer-reset");
+    assert.equal(await page.locator("#timer-remaining").textContent(), "01:00");
+    assert.equal(await page.locator("#timer-status").textContent(), "未开始");
+    assert.equal(await page.locator("#timer-face").getAttribute("data-pace-warning"), "false");
+
+    // Sample load + filler analysis
+    await page.click("#btn-load-drill-demo");
+    assert.equal(await page.locator("#drill-total-units").textContent(), "136");
+    assert.equal(await page.locator("#drill-filler-ratio").textContent(), "43.4%");
+    assert.equal(await page.locator("#drill-concise-rate").textContent(), "56.6%");
+    assert.ok(await page.locator("#drill-highlight mark.filler-mark").count() >= 25, "fillers must be highlighted");
+    const suggestionCount = await page.locator("#drill-suggestions li").count();
+    assert.ok(suggestionCount >= 2 && suggestionCount <= 3, "2-3 suggestions");
+
+    // Manual input + XSS in transcript
+    await page.fill("#drill-transcript", "<img src=x onerror=\"window.__xssTriggered=true\"> 然后 嗯 like likely");
+    await page.click("#btn-analyze-drill");
+    assert.equal(await page.evaluate(() => Boolean(window.__xssTriggered)), false, "drill XSS payload must never execute");
+    assert.equal(await page.locator("#drill-highlight img").count(), 0);
+    assert.equal(await page.locator("#drill-highlight mark.filler-mark").count(), 3);
+
+    // Save drill, reload persistence
+    await page.click("#btn-load-drill-demo");
+    await page.click("#btn-save-drill");
+    assert.equal(await page.locator("#drill-history-count").textContent(), "(1)");
+
+    // Transfer to module B
+    await page.click("#btn-drill-to-debrief");
+    await page.waitForSelector("#panel-debrief.active");
+    assert.match(await page.locator("#entry-question").inputValue(), /最难项目/);
+    assert.match(await page.locator("#entry-flaw").inputValue(), /来自模块 C 口语演练/);
+    assert.match(await page.locator("#entry-flaw").inputValue(), /废话占比 43\.4%/);
+    assert.equal(await page.locator("#from-drill-note").isVisible(), true);
+    await page.click("#btn-save-entry");
+    assert.equal(await page.locator("#kpi-count").textContent(), "3");
+    assert.equal(await page.locator("#trend-container .trend-avg-dot").count(), 3);
+
+    await page.reload({ waitUntil: "networkidle" });
+    await page.click("#tab-drill");
+    assert.equal(await page.locator("#drill-history-count").textContent(), "(1)", "drill history must persist");
+    assert.match(await page.locator("#drill-transcript").inputValue(), /嗯，这个问题的话/, "drill draft must persist");
+
+    // Corrupted storage fallback must not crash the page
+    await page.evaluate(() => {
+      localStorage.setItem("vic_debrief_entries_v1", "{broken");
+      localStorage.setItem("vic_drill_history_v2", "{\"oops");
+      localStorage.setItem("vic_drill_draft_v2", "[1,2]");
+    });
+    await page.reload({ waitUntil: "networkidle" });
+    await page.click("#tab-debrief");
+    assert.equal(await page.locator("#kpi-count").textContent(), "0");
+    assert.equal(await page.locator("#trend-container svg.trend-svg").count(), 1);
+
+    // Speech button: supported -> enabled; unsupported -> disabled with fallback hint. Do not open the mic.
+    const speechSupported = await page.locator("#speech-hint").getAttribute("data-supported");
+    assert.ok(speechSupported === "true" || speechSupported === "false");
+    assert.equal(await page.locator("#btn-speech-toggle").isDisabled(), speechSupported === "false");
+
+    await page.click("#tab-drill");
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    assert.ok(overflow <= 0, label + " horizontal overflow: " + overflow);
+
     assert.deepEqual(consoleErrors, [], "Console errors: " + consoleErrors.join("; "));
     assert.deepEqual(pageErrors, [], "Page errors: " + pageErrors.join("; "));
     assert.deepEqual(failedRequests, [], "Failed/404 requests: " + failedRequests.join("; "));
     assert.deepEqual(externalRequests, [], "External requests: " + externalRequests.join("; "));
 
-    console.log("Headless Chrome E2E PASSED: 0 console errors, 0 pageerrors, 0 404s, 0 external requests, XSS blocked, localStorage verified.");
+    console.log("[" + label + " " + viewport.width + "x" + viewport.height + "] passed");
   } finally {
     await browser.close();
     server.close();
