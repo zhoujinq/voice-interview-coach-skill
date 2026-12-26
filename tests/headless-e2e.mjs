@@ -194,6 +194,30 @@ async function runViewport(viewport, label) {
     await page.click("#btn-save-entry");
     assert.equal(await page.locator("#kpi-count").textContent(), "3");
     assert.equal(await page.locator("#trend-container .trend-avg-dot").count(), 3);
+    assert.equal(await page.locator("#from-drill-note").isVisible(), false, "from-drill-note must hide after save");
+
+    // Edit then delete the same entry must reset edit form cleanly
+    await page.locator(".btn-edit-entry").first().click();
+    assert.equal(await page.locator("#form-heading").textContent(), "编辑复盘记录");
+    await page.locator(".btn-delete-entry").first().click();
+    assert.equal(await page.locator("#form-heading").textContent(), "录入逐题复盘与 5 维打分");
+    assert.equal(await page.locator("#edit-entry-id").inputValue(), "");
+
+    // Keyboard navigation across tabs
+    await page.locator("#tab-generator").focus();
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await page.locator("#tab-debrief").getAttribute("aria-selected"), "true");
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await page.locator("#tab-drill").getAttribute("aria-selected"), "true");
+
+    // Timer finishing while running must reset start button text from "计时中…" back to "开始"
+    await page.evaluate(() => {
+      window.__vicTimer.setDuration(30);
+      window.__vicTimer.start();
+      window.__vicTimer.setElapsedMs(31000);
+    });
+    assert.equal(await page.locator("#timer-status").textContent(), "已结束");
+    assert.equal(await page.locator("#btn-timer-start").textContent(), "开始");
 
     await page.reload({ waitUntil: "networkidle" });
     await page.click("#tab-drill");
@@ -210,6 +234,17 @@ async function runViewport(viewport, label) {
     await page.click("#tab-debrief");
     assert.equal(await page.locator("#kpi-count").textContent(), "0");
     assert.equal(await page.locator("#trend-container svg.trend-svg").count(), 1);
+
+    // Corrupted numeric id & prototype-key mode must still be healed and deletable
+    await page.evaluate(() => {
+      localStorage.setItem("vic_prompt_config_v1", JSON.stringify({ role: 123, mode: "constructor", strictness: "toString", platform: "__proto__" }));
+      localStorage.setItem("vic_debrief_entries_v1", JSON.stringify([null, { id: 999, question: "Numeric ID Q", mode: "constructor", scores: { conclusion: 4 } }]));
+    });
+    await page.reload({ waitUntil: "networkidle" });
+    await page.click("#tab-debrief");
+    assert.equal(await page.locator("#kpi-count").textContent(), "1");
+    await page.locator(".btn-delete-entry").first().click();
+    assert.equal(await page.locator("#kpi-count").textContent(), "0");
 
     // Speech button: supported -> enabled; unsupported -> disabled with fallback hint. Do not open the mic.
     const speechSupported = await page.locator("#speech-hint").getAttribute("data-supported");
