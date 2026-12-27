@@ -2060,7 +2060,12 @@
       }
 
       function savePromptConfig() {
-        storageSet(STORAGE_KEYS.config, JSON.stringify(promptConfig));
+        return storageSet(STORAGE_KEYS.config, JSON.stringify(promptConfig));
+      }
+
+      function reportPromptSave(persisted, successMsg) {
+        if (!persisted) showToast(STORAGE_WRITE_FAILED);
+        else if (successMsg) showToast(successMsg);
       }
 
       function saveEntries() {
@@ -2129,7 +2134,7 @@
         promptConfig.platform = els.selectPlatform.value;
         promptConfig.jd = els.inputJd.value;
         promptConfig.weaknessText = els.inputWeakness.value;
-        savePromptConfig();
+        reportPromptSave(savePromptConfig());
         renderPromptOutput();
       }
 
@@ -2142,7 +2147,7 @@
         btn.addEventListener("click", () => {
           promptConfig.role = btn.getAttribute("data-role") || "";
           els.inputRole.value = promptConfig.role;
-          savePromptConfig();
+          reportPromptSave(savePromptConfig());
           renderPromptOutput();
         });
       });
@@ -2155,7 +2160,7 @@
           else current.add(tag);
           promptConfig.selectedTags = Array.from(current);
           btn.classList.toggle("selected", current.has(tag));
-          savePromptConfig();
+          reportPromptSave(savePromptConfig());
           renderPromptOutput();
         });
       });
@@ -2166,9 +2171,9 @@
 
       els.btnLoadPromptDemo.addEventListener("click", () => {
         promptConfig = JSON.parse(JSON.stringify(Core.DEMO_CONFIG));
-        savePromptConfig();
+        const persisted = savePromptConfig();
         syncPromptForm();
-        showToast("已填入虚构 B2B 技术销售示例");
+        reportPromptSave(persisted, "已填入虚构 B2B 技术销售示例");
       });
 
       els.btnResetPrompt.addEventListener("click", () => {
@@ -2181,9 +2186,9 @@
           weaknessText: "",
           selectedTags: []
         };
-        savePromptConfig();
+        const persisted = savePromptConfig();
         syncPromptForm();
-        showToast("已重置生成器配置");
+        reportPromptSave(persisted, "已重置生成器配置");
       });
 
       function buildScoreSliders() {
