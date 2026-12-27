@@ -472,3 +472,29 @@ test("v0.2.1 English filler detection does not match inside identifiers, digits 
   const real = Core.analyzeSpeech("Well, um, like, you know, I mean it worked.");
   assert.equal(real.fillerCount, 4);
 });
+
+test("v0.2.2 markdown export keeps multiline or raw-HTML user text inside its own line", () => {
+  const md = Core.exportDebriefMarkdown([
+    { id: "a", question: "正常题\n# 伪标题", flaw: "漏洞\n## 伪章节", rewrite: "重说\n<script>alert(1)<\/script>", scores: {} },
+    { id: "b", question: "第二题 <img src=x onerror=alert(1)>", flaw: "f", rewrite: "r", scores: {} }
+  ], { role: "岗位\n# 假标题", drills: [{ id: "d", question: "演练 <b>题</b>", transcript: "嗯" }] });
+  const lines = md.split("\n");
+  assert.equal(lines.filter((l) => /^#{1,6} (伪标题|假标题|伪章节)/.test(l)).length, 0, "user text must not create new markdown headings");
+  assert.ok(lines.some((l) => l.startsWith("### Q1. 正常题 # 伪标题")), "question newline must be flattened into the heading line");
+  assert.ok(lines.some((l) => l.startsWith("- **暴露漏洞与扣分点**：漏洞 ## 伪章节")));
+  assert.doesNotMatch(md, /<script>|<img|<b>/, "raw HTML must be escaped in exported markdown");
+  assert.match(md, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+});
+
+test("v0.2.2 formatLocalDate uses the local calendar day instead of UTC", () => {
+  const prev = process.env.TZ;
+  try {
+    process.env.TZ = "Asia/Shanghai";
+    assert.equal(Core.formatLocalDate(new Date("2026-12-27T17:30:00Z")), "2026-12-28");
+    process.env.TZ = "America/Los_Angeles";
+    assert.equal(Core.formatLocalDate(new Date("2026-12-28T03:30:00Z")), "2026-12-27");
+    assert.equal(Core.formatLocalDate(new Date("invalid")), Core.formatLocalDate(new Date()));
+  } finally {
+    if (prev === undefined) delete process.env.TZ; else process.env.TZ = prev;
+  }
+});
