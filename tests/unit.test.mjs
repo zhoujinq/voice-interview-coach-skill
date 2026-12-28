@@ -392,3 +392,109 @@ test("v0.2.0 README and SKILL declare version 0.2.0 and document drill bench and
     assert.match(doc, /趋势/);
   }
 });
+
+test("v0.2.1 prototype-key safety and non-string coercion in prompt generator and markdown export", () => {
+  const p = Core.generateInterviewPrompt({
+    role: 42,
+    mode: "constructor",
+    strictness: "toString",
+    platform: "__proto__",
+    jd: 99,
+    weaknessText: 7,
+    selectedTags: ["  结构乱  ", null, 123]
+  });
+  assert.match(p, /目标岗位：42/);
+  assert.match(p, /技术 \/ 专业深挖面/);
+  assert.match(p, /高压追问/);
+  assert.match(p, /Grok 语音/);
+  assert.match(p, /结构乱；123/);
+
+  const md = Core.exportDebriefMarkdown(
+    [null, ["bad"], { id: 101, question: "Line1\r\nLine2 | pipe", mode: "toString", scores: { conclusion: 4 }, flaw: 123, rewrite: null }],
+    { role: 88, date: "2026-12-26", drills: [{ id: "d", question: "Q\r\n2|x", transcript: "然后", elapsedSec: Infinity }] }
+  );
+  assert.match(md, /语音面试复盘报告｜88/);
+  assert.match(md, /Line1 Line2 \\| pipe/);
+  assert.match(md, /Q 2\\|x/);
+  assert.doesNotMatch(md, /Infinity/);
+});
+
+test("v0.2.1 sanitizeEntryList heals missing/numeric ids and rejects non-objects", () => {
+  const list = Core.sanitizeEntryList([null, "str", [1], { id: 77, question: "Q1", mode: "sales", seq: "" }, { question: "Q2", seq: null }]);
+  assert.equal(list.length, 2);
+  assert.equal(list[0].id, "77");
+  assert.equal(list[0].mode, "sales");
+  assert.equal("seq" in list[0], false);
+  assert.match(list[1].id, /^q-restored-/);
+  assert.equal("seq" in list[1], false);
+
+  const collided = Core.sanitizeEntryList([
+    { id: "q-restored-2", question: "Keep me" },
+    { question: "Missing id" },
+    { id: 77, question: "Numeric 77" },
+    { id: "77", question: "String 77" }
+  ]);
+  assert.equal(new Set(collided.map((e) => e.id)).size, 4, "Sanitized entry ids must all be unique");
+});
+
+test("v0.2.1 sortEntriesChronologically and nextEntrySeq ignore null/empty/boolean seq", () => {
+  const entries = [
+    { id: "newest", question: "Q3", seq: null, scores: {} },
+    { id: "middle", question: "Q2", seq: "", scores: {} },
+    { id: "oldest", question: "Q1", seq: false, scores: {} }
+  ];
+  const chrono = Core.sortEntriesChronologically(entries);
+  assert.deepEqual(chrono.map((e) => e.id), ["oldest", "middle", "newest"]);
+  assert.equal(Core.nextEntrySeq(entries), 4);
+});
+
+test("v0.2.1 timer, clock, speech estimation and drill sanitization guard Infinity/NaN", () => {
+  assert.equal(Core.formatClock(Infinity), "00:00");
+  assert.equal(Core.formatClock(-5000), "00:00");
+  const st = Core.computeTimerState(30, Infinity);
+  assert.equal(st.elapsedMs, 0);
+  assert.equal(st.remainingText, "00:30");
+
+  const clk = Core.createClock(() => 1000);
+  clk.setElapsed(Infinity);
+  assert.equal(clk.elapsed(), 0);
+
+  assert.equal(Core.estimateSpeechSeconds({ cjkChars: Infinity, latinWords: NaN, numbers: -3 }, Infinity), 0);
+  assert.equal(Core.sanitizeDrillRecord([1, 2]), null);
+  const rec = Core.sanitizeDrillRecord({ id: "", transcript: "嗯", elapsedSec: Infinity });
+  assert.equal(rec.id, "drill");
+  assert.equal(rec.elapsedSec, 0);
+});
+
+test("v0.2.1 English filler detection does not match inside identifiers, digits or contractions", () => {
+  const res = Core.analyzeSpeech("v2er foo_like user1um like's bar_actually");
+  assert.equal(res.fillerCount, 0);
+  const real = Core.analyzeSpeech("Well, um, like, you know, I mean it worked.");
+  assert.equal(real.fillerCount, 4);
+});
+
+test("v0.2.2 markdown export keeps multiline or raw-HTML user text inside its own line", () => {
+  const md = Core.exportDebriefMarkdown([
+    { id: "a", question: "正常题\n# 伪标题", flaw: "漏洞\n## 伪章节", rewrite: "重说\n<script>alert(1)<\/script>", scores: {} },
+    { id: "b", question: "第二题 <img src=x onerror=alert(1)>", flaw: "f", rewrite: "r", scores: {} }
+  ], { role: "岗位\n# 假标题", drills: [{ id: "d", question: "演练 <b>题</b>", transcript: "嗯" }] });
+  const lines = md.split("\n");
+  assert.equal(lines.filter((l) => /^#{1,6} (伪标题|假标题|伪章节)/.test(l)).length, 0, "user text must not create new markdown headings");
+  assert.ok(lines.some((l) => l.startsWith("### Q1. 正常题 # 伪标题")), "question newline must be flattened into the heading line");
+  assert.ok(lines.some((l) => l.startsWith("- **暴露漏洞与扣分点**：漏洞 ## 伪章节")));
+  assert.doesNotMatch(md, /<script>|<img|<b>/, "raw HTML must be escaped in exported markdown");
+  assert.match(md, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+});
+
+test("v0.2.2 formatLocalDate uses the local calendar day instead of UTC", () => {
+  const prev = process.env.TZ;
+  try {
+    process.env.TZ = "Asia/Shanghai";
+    assert.equal(Core.formatLocalDate(new Date("2026-12-27T17:30:00Z")), "2026-12-28");
+    process.env.TZ = "America/Los_Angeles";
+    assert.equal(Core.formatLocalDate(new Date("2026-12-28T03:30:00Z")), "2026-12-27");
+    assert.equal(Core.formatLocalDate(new Date("invalid")), Core.formatLocalDate(new Date()));
+  } finally {
+    if (prev === undefined) delete process.env.TZ; else process.env.TZ = prev;
+  }
+});
