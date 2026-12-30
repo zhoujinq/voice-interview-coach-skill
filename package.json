@@ -1,12 +1,12 @@
 {
   "name": "voice-interview-coach-skill",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "AI Native voice mock interview Skill, prompt templates, and offline warm-paper debrief workbench.",
   "type": "module",
   "scripts": {
     "test": "node --test tests/unit.test.mjs",
-    "test:e2e": "node tests/headless-e2e.mjs && node --test tests/prompt-config-save.test.mjs",
+    "test:e2e": "node tests/headless-e2e.mjs && node --test tests/prompt-config-save.test.mjs && node --test tests/cross-tab-debrief.test.mjs",
     "test:all": "node --test tests/unit.test.mjs && npm run test:e2e"
   }
 }

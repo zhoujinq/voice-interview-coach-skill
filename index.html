@@ -855,6 +855,7 @@
 
             <div class="btn-row">
               <button type="submit" class="btn btn-primary" id="btn-save-entry">保存这道题的复盘</button>
+              <button type="button" class="btn" id="btn-save-deleted-as-new" style="display:none;">另存为新记录</button>
               <button type="button" class="btn" id="btn-cancel-edit" style="display:none;">取消编辑</button>
             </div>
           </form>
@@ -1984,7 +1985,9 @@
         selectedTags: []
       });
 
-      let entries = Core.sanitizeEntryList(Core.safeLoadStorage(storageGet(STORAGE_KEYS.entries), []));
+      let persistedEntriesRaw = storageGet(STORAGE_KEYS.entries);
+      let entries = Core.sanitizeEntryList(Core.safeLoadStorage(persistedEntriesRaw, []));
+      let persistedEntries = Core.sanitizeEntryList(entries);
       if (!promptConfig || typeof promptConfig !== "object" || Array.isArray(promptConfig)) {
         promptConfig = { role: "", mode: "tech", strictness: "high", platform: "grok_voice", jd: "", weaknessText: "", selectedTags: [] };
       }
@@ -2016,6 +2019,7 @@
         entryFlaw: document.getElementById("entry-flaw"),
         entryRewrite: document.getElementById("entry-rewrite"),
         btnCancelEdit: document.getElementById("btn-cancel-edit"),
+        btnSaveDeletedAsNew: document.getElementById("btn-save-deleted-as-new"),
         btnLoadDebriefDemo: document.getElementById("btn-load-debrief-demo"),
         btnExportMd: document.getElementById("btn-export-md"),
         btnCopyMd: document.getElementById("btn-copy-md"),
@@ -2069,7 +2073,56 @@
       }
 
       function saveEntries() {
-        return storageSet(STORAGE_KEYS.entries, JSON.stringify(entries));
+        const raw = JSON.stringify(entries);
+        if (!storageSet(STORAGE_KEYS.entries, raw)) return false;
+        persistedEntriesRaw = raw;
+        persistedEntries = Core.sanitizeEntryList(entries);
+        return true;
+      }
+
+      // Keep local changes whose write failed. If either page deleted a record,
+      // a concurrent edit elsewhere must not bring that record back.
+      function mergeEntries(base, local, remote) {
+        const byId = (list) => new Map(list.map((item) => [item.id, item]));
+        const b = byId(Core.sanitizeEntryList(base));
+        const l = byId(Core.sanitizeEntryList(local));
+        const r = byId(Core.sanitizeEntryList(remote));
+        const eq = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+        const originals = byId(local);
+        const remotes = byId(remote);
+        const result = [];
+        const seen = new Set();
+
+        function include(id) {
+          if (seen.has(id)) return;
+          seen.add(id);
+          const before = b.get(id), mine = l.get(id), theirs = r.get(id);
+          let chosen;
+          if (eq(mine, before) || eq(mine, theirs)) chosen = remotes.get(id);
+          else if (eq(theirs, before)) chosen = originals.get(id);
+          else if (!mine || !theirs) chosen = undefined;
+          else chosen = originals.get(id);
+          if (chosen) result.push(chosen);
+        }
+
+        // New entries are prepended, so keep unsaved local additions at the front.
+        local.forEach((item) => {
+          if (!b.has(item.id) && !r.has(item.id)) include(item.id);
+        });
+        remote.forEach((item) => include(item.id));
+        local.forEach((item) => include(item.id));
+        return result;
+      }
+
+      function syncEntriesFromStorage() {
+        let raw;
+        try { raw = localStorage.getItem(STORAGE_KEYS.entries); } catch { return false; }
+        if (raw === persistedEntriesRaw) return false;
+        const remote = Core.sanitizeEntryList(Core.safeLoadStorage(raw, []));
+        entries = mergeEntries(persistedEntries, entries, remote);
+        persistedEntriesRaw = raw;
+        persistedEntries = Core.sanitizeEntryList(remote);
+        return true;
       }
 
       const STORAGE_WRITE_FAILED = "本地存储写入失败（可能空间已满或被禁用），刷新后本次修改可能丢失";
@@ -2237,6 +2290,7 @@
         els.entryRewrite.value = "";
         els.formHeading.textContent = "录入逐题复盘与 5 维打分";
         els.btnCancelEdit.style.display = "none";
+        els.btnSaveDeletedAsNew.style.display = "none";
         const drillNote = document.getElementById("from-drill-note");
         if (drillNote) drillNote.style.display = "none";
       }
@@ -2332,10 +2386,22 @@
         }).join("");
       }
 
+      function refreshEditConflictNotice() {
+        const editing = els.editEntryId.value;
+        const deleted = !!editing && !entries.some((item) => item.id === editing);
+        els.btnSaveDeletedAsNew.style.display = deleted ? "inline-block" : "none";
+        if (editing) {
+          els.formHeading.textContent = deleted
+            ? "原记录已被删除，未保存的编辑内容仍保留"
+            : "编辑复盘记录";
+        }
+      }
+
       const _renderDebriefDashboardBase = renderDebriefDashboard;
       renderDebriefDashboard = function () {
         _renderDebriefDashboardBase();
         renderTrend();
+        refreshEditConflictNotice();
       };
 
       els.debriefForm.addEventListener("submit", (e) => {
@@ -2343,6 +2409,13 @@
         const question = els.entryQuestion.value.trim();
         if (!question) {
           showToast("请先填写面试原题");
+          return;
+        }
+        if (saveDeletedAsNew) els.editEntryId.value = "";
+        syncEntriesFromStorage();
+        if (els.editEntryId.value && !entries.some((item) => item.id === els.editEntryId.value)) {
+          renderDebriefDashboard();
+          showToast("该记录已被删除，未恢复此记录；当前内容可另存为新记录");
           return;
         }
         const targetId = els.editEntryId.value || ("q-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6));
@@ -2379,6 +2452,13 @@
         resetDebriefForm();
       });
 
+      let saveDeletedAsNew = false;
+      els.btnSaveDeletedAsNew.addEventListener("click", () => {
+        saveDeletedAsNew = true;
+        try { els.debriefForm.requestSubmit(); }
+        finally { saveDeletedAsNew = false; }
+      });
+
       els.entryList.addEventListener("click", (e) => {
         const target = e.target;
         if (!(target instanceof HTMLElement)) return;
@@ -2386,6 +2466,7 @@
         if (!id) return;
 
         if (target.classList.contains("btn-delete-entry")) {
+          syncEntriesFromStorage();
           entries = entries.filter((item) => item.id !== id);
           if (els.editEntryId.value === id) resetDebriefForm();
           const persisted = saveEntries();
@@ -2679,6 +2760,7 @@
         const elapsedSec = drillClock.elapsed() / 1000;
         els.editEntryId.value = "";
         els.btnCancelEdit.style.display = "none";
+        els.btnSaveDeletedAsNew.style.display = "none";
         els.formHeading.textContent = "录入逐题复盘与 5 维打分";
         els.entryQuestion.value = drillEls.question.value.trim() || "口语演练：" + text.slice(0, 24) + (text.length > 24 ? "…" : "");
         const top = a.topFillers.length ? a.topFillers.map((f) => "「" + f.word + "」×" + f.count).join("、") : "未检测到常见口癖";
@@ -2806,7 +2888,7 @@
       window.addEventListener("storage", (e) => {
         try { if (e.storageArea && e.storageArea !== window.localStorage) return; } catch { return; }
         if (e.key === null || e.key === STORAGE_KEYS.entries) {
-          entries = Core.sanitizeEntryList(Core.safeLoadStorage(storageGet(STORAGE_KEYS.entries), []));
+          syncEntriesFromStorage();
           renderDebriefDashboard();
         }
         if (e.key === null || e.key === STORAGE_KEYS.drills) {

@@ -5,7 +5,7 @@ description: AI Native 语音面试模拟教练 Skill。扮演真实、会打断
 
 # Voice Interview Coach Skill
 
-> 版本：**v0.2.0**
+> 版本：**v0.2.1**
 
 ## 1. 核心目标与定位
 

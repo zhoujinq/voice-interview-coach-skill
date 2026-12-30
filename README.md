@@ -1,6 +1,6 @@
 # Voice Interview Coach Skill
 
-> 当前版本：**v0.2.0**（新增模块 C 口语实战演练台 + 模块 B 历次复盘趋势对比）
+> 当前版本：**v0.2.1**（含模块 C 口语实战演练台 + 模块 B 历次复盘趋势对比）
 
 > **别再盯着逐字稿背诵面试答案了。** 真正决定面试生死的，从来不是你背得有多顺，而是面试官打断你、追问数字、质疑边界条件的那 30 秒。
 
@@ -45,6 +45,10 @@
 - 摘要区对比「最近一场 vs 历史均值」，显示正负变化，并判断短板是**收敛中 / 基本持平 / 在扩大**。
 - 继续使用 `localStorage` 持久化，损坏数据自动回退为空列表；Markdown 复盘导出新增「三、历次复盘趋势对比」与「四、口语演练口癖统计」两节。
 
+### v0.2.1 修复
+
+- 多标签页保存复盘时先读取最新记录，避免覆盖其他页面新增的内容或恢复已删除的记录。正在编辑的记录若已被其他页面删除，页面会保留编辑内容，可选择另存为新记录。存储写入失败时，该页仅存于内存的复盘修改也会在同步其他页面时保留。
+
 ### 方式 2：直接复制提示词模板开练
 - **Grok 语音**：打开 [`prompts/grok-voice-interviewer.md`](./prompts/grok-voice-interviewer.md)，替换占位符后直接发起语音对话。
 - **ChatGPT 语音**：打开 [`prompts/chatgpt-voice-interviewer.md`](./prompts/chatgpt-voice-interviewer.md)，强约束其关闭长篇大论与客套夸奖。
@@ -78,7 +82,9 @@ voice-interview-coach-skill/
 │   └── rubric-and-debrief.md          # 5 维评分 Rubric 与面后复盘卡模板
 ├── tests/
 │   ├── unit.test.mjs                  # 逻辑单元测试 + 模板完整性 + XSS 防护校验
-│   └── headless-e2e.mjs               # 无头 Chrome 端到端交互与零报错巡检
+│   ├── headless-e2e.mjs               # 无头 Chrome 端到端交互与零报错巡检
+│   ├── prompt-config-save.test.mjs    # 提示词配置保存失败测试
+│   └── cross-tab-debrief.test.mjs     # 多标签页复盘保存与删除回归测试
 └── package.json
 ```
 

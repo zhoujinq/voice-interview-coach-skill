@@ -381,13 +381,13 @@ test("v0.2.0 index.html contains module C drill bench, trend block and optional 
   assert.match(htmlContent, /模块 C：口语实战演练台/);
 });
 
-test("v0.2.0 README and SKILL declare version 0.2.0 and document drill bench and trend review", () => {
+test("README and SKILL declare the current version and document drill bench and trend review", () => {
   const skill = fs.readFileSync(path.join(ROOT, "SKILL.md"), "utf8");
   const readme = fs.readFileSync(path.join(ROOT, "README.md"), "utf8");
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
-  assert.equal(pkg.version, "0.2.0");
+  assert.equal(pkg.version, "0.2.1");
   for (const doc of [skill, readme]) {
-    assert.match(doc, /0\.2\.0/);
+    assert.ok(doc.includes("**v" + pkg.version + "**"));
     assert.match(doc, /口语实战演练台/);
     assert.match(doc, /趋势/);
   }
