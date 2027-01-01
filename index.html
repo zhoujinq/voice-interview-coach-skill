@@ -692,6 +692,23 @@
       justify-content: space-between;
       gap: 8px;
     }
+    #unreadable-storage {
+      margin-bottom: 18px;
+      background: var(--amber-soft);
+      border-color: var(--border-strong);
+      font-size: 14px;
+      overflow-wrap: anywhere;
+    }
+    #unreadable-storage[hidden] { display: none; }
+    .unreadable-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .unreadable-error { color: var(--danger); font-weight: 600; margin: 6px 0; }
   </style>
 </head>
 <body>
@@ -721,6 +738,8 @@
         模块 C：口语实战演练台
       </button>
     </nav>
+
+    <section id="unreadable-storage" class="card" aria-label="损坏数据与原文备份" aria-live="polite" hidden></section>
 
     <!-- 模块 A -->
     <section id="panel-generator" class="panel active" role="tabpanel" aria-labelledby="tab-generator">
@@ -1975,6 +1994,162 @@
         try { localStorage.setItem(key, value); return true; } catch { return false; }
       }
 
+
+      const PROTECTED_STORAGE = {
+        [STORAGE_KEYS.entries]: "历次复盘",
+        [STORAGE_KEYS.drill]: "演练草稿",
+        [STORAGE_KEYS.drills]: "演练历史"
+      };
+      let protectedSaveError = "";
+      let draftProtectionError = "";
+      const protectionFailures = {};
+
+      function isUnreadableStorage(key, raw) {
+        if (raw === null || raw === "") return false;
+        try {
+          const parsed = JSON.parse(raw);
+          if (key === STORAGE_KEYS.drill) {
+            return !parsed || typeof parsed !== "object" || Array.isArray(parsed);
+          }
+          return !Array.isArray(parsed);
+        } catch {
+          return true;
+        }
+      }
+
+      function listUnreadableBackups(key) {
+        const prefix = key + ".unreadable.";
+        const result = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (typeof k === "string" && k.startsWith(prefix)) {
+            const value = localStorage.getItem(k);
+            if (value !== null) result.push({ key: k, value });
+          }
+        }
+        return result.sort((a, b) => Number(a.key.slice(prefix.length)) - Number(b.key.slice(prefix.length)));
+      }
+
+      function failProtectedSave(key, message) {
+        protectedSaveError = message;
+        protectionFailures[key] = message;
+        if (key === STORAGE_KEYS.drill) draftProtectionError = message;
+        renderUnreadableStorage();
+        showToast(message);
+        return false;
+      }
+
+      function saveProtectedStorage(key, value) {
+        protectedSaveError = "";
+        const readError = "本地存储写入失败：无法读取已有数据，未覆盖已保存的数据，原文仍在。本次修改未保存。";
+        const backupError = "损坏数据备份失败，未覆盖已保存的数据，原文仍在。本次修改未保存，可先下载损坏原文。";
+        let raw;
+        try {
+          raw = localStorage.getItem(key);
+        } catch {
+          return failProtectedSave(key, readError);
+        }
+        if (isUnreadableStorage(key, raw)) {
+          try {
+            const existing = listUnreadableBackups(key).find((item) => item.value === raw);
+            let backupKey = existing ? existing.key : null;
+            if (backupKey === null) {
+              let n = 1;
+              while (localStorage.getItem(key + ".unreadable." + n) !== null) n++;
+              backupKey = key + ".unreadable." + n;
+              localStorage.setItem(backupKey, raw);
+            }
+            if (localStorage.getItem(backupKey) !== raw) return failProtectedSave(key, backupError);
+          } catch {
+            return failProtectedSave(key, backupError);
+          }
+          // Make sure the content being replaced is still the content that was backed up.
+          try {
+            if (localStorage.getItem(key) !== raw) {
+              return failProtectedSave(key, "本地数据刚刚发生变化，未覆盖已保存的数据，当前原文仍在。本次修改未保存，请重试。");
+            }
+          } catch {
+            return failProtectedSave(key, readError);
+          }
+        }
+        const saved = storageSet(key, value);
+        if (saved) {
+          delete protectionFailures[key];
+          if (key === STORAGE_KEYS.drill) draftProtectionError = "";
+        }
+        renderUnreadableStorage();
+        return saved;
+      }
+
+      function renderUnreadableStorage() {
+        const panel = document.getElementById("unreadable-storage");
+        if (!panel) return;
+        try {
+          const rows = [];
+          for (const [key, label] of Object.entries(PROTECTED_STORAGE)) {
+            let backups = [];
+            try { backups = listUnreadableBackups(key); } catch {}
+            try {
+              const raw = localStorage.getItem(key);
+              if (isUnreadableStorage(key, raw) && !backups.some((item) => item.value === raw)) {
+                rows.push({ key, text: label + "：检测到无法读取的数据（当前原文）" });
+              }
+            } catch {}
+            backups.forEach((item) => {
+              const n = item.key.slice((key + ".unreadable.").length);
+              rows.push({ key: item.key, text: label + "：损坏原文备份 " + n });
+            });
+          }
+          const errors = Object.entries(protectionFailures);
+          panel.textContent = "";
+          panel.hidden = rows.length === 0 && errors.length === 0;
+          if (panel.hidden) return;
+          for (const [key, message] of errors) {
+            const p = document.createElement("p");
+            p.className = "unreadable-error";
+            p.textContent = PROTECTED_STORAGE[key] + "：" + message;
+            panel.appendChild(p);
+          }
+          if (rows.length) {
+            const desc = document.createElement("div");
+            desc.textContent = "无法读取的数据会在覆盖前自动备份。备份会保留在本浏览器中，可随时下载原文。";
+            panel.appendChild(desc);
+          }
+          for (const row of rows) {
+            const div = document.createElement("div");
+            div.className = "unreadable-row";
+            const label = document.createElement("span");
+            label.textContent = row.text;
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "btn btn-sm btn-download-unreadable";
+            button.setAttribute("data-storage-key", row.key);
+            button.textContent = "下载损坏原文";
+            button.addEventListener("click", () => {
+              try {
+                const value = localStorage.getItem(row.key);
+                if (value === null) throw new Error("missing");
+                const blob = new Blob([value], { type: "text/plain;charset=utf-8" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = row.key.replace(/[^A-Za-z0-9._-]/g, "_") + ".txt";
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+              } catch {
+                showToast("损坏原文读取或下载失败，未能下载。");
+              }
+              renderUnreadableStorage();
+            });
+            div.appendChild(label);
+            div.appendChild(button);
+            panel.appendChild(div);
+          }
+        } catch {}
+      }
+
       let promptConfig = Core.safeLoadStorage(storageGet(STORAGE_KEYS.config), {
         role: "",
         mode: "tech",
@@ -2074,7 +2249,7 @@
 
       function saveEntries() {
         const raw = JSON.stringify(entries);
-        if (!storageSet(STORAGE_KEYS.entries, raw)) return false;
+        if (!saveProtectedStorage(STORAGE_KEYS.entries, raw)) return false;
         persistedEntriesRaw = raw;
         persistedEntries = Core.sanitizeEntryList(entries);
         return true;
@@ -2445,7 +2620,7 @@
         const persisted = saveEntries();
         resetDebriefForm();
         renderDebriefDashboard();
-        if (!persisted) showToast(STORAGE_WRITE_FAILED);
+        if (!persisted) showToast(protectedSaveError || STORAGE_WRITE_FAILED);
       });
 
       els.btnCancelEdit.addEventListener("click", () => {
@@ -2471,7 +2646,7 @@
           if (els.editEntryId.value === id) resetDebriefForm();
           const persisted = saveEntries();
           renderDebriefDashboard();
-          showToast(persisted ? "已删除该条复盘记录" : STORAGE_WRITE_FAILED);
+          showToast(persisted ? "已删除该条复盘记录" : (protectedSaveError || STORAGE_WRITE_FAILED));
         } else if (target.classList.contains("btn-edit-entry")) {
           const found = entries.find((item) => item.id === id);
           if (!found) return;
@@ -2492,7 +2667,7 @@
         const persisted = saveEntries();
         resetDebriefForm();
         renderDebriefDashboard();
-        showToast(persisted ? "已载入 2 道虚构复盘示例" : STORAGE_WRITE_FAILED);
+        showToast(persisted ? "已载入 2 道虚构复盘示例" : (protectedSaveError || STORAGE_WRITE_FAILED));
       });
 
       els.btnClearEntries.addEventListener("click", () => {
@@ -2500,7 +2675,7 @@
         const persisted = saveEntries();
         resetDebriefForm();
         renderDebriefDashboard();
-        showToast(persisted ? "已清空全部复盘记录" : STORAGE_WRITE_FAILED);
+        showToast(persisted ? "已清空全部复盘记录" : (protectedSaveError || STORAGE_WRITE_FAILED));
       });
 
       els.btnCopyMd.addEventListener("click", () => {
@@ -2609,7 +2784,7 @@
             question: drillEls.question.value,
             transcript: drillEls.transcript.value
           });
-          if (storageSet(STORAGE_KEYS.drill, value)) {
+          if (saveProtectedStorage(STORAGE_KEYS.drill, value)) {
             knownDrillRaw = value;
             rememberDrillFields();
           }
@@ -2617,6 +2792,7 @@
       }
 
       function saveDrillState() {
+        draftProtectionError = "";
         try {
           if (syncDrillFromStorage()) return true;
           writeDrillState();
@@ -2639,7 +2815,7 @@
       }
 
       function saveDrills() {
-        return storageSet(STORAGE_KEYS.drills, JSON.stringify(drills));
+        return saveProtectedStorage(STORAGE_KEYS.drills, JSON.stringify(drills));
       }
 
       function renderTimer() {
@@ -2761,7 +2937,7 @@
       drillEls.btnAnalyze.addEventListener("click", () => {
         let a = renderDrillAnalysis(drillEls.transcript.value);
         if (saveDrillState()) a = lastDrillAnalysis;
-        showToast(a.totalUnits ? "口癖分析完成：检测到 " + a.fillerCount + " 处口癖" : "请先录入或载入口语转写");
+        showToast(draftProtectionError || (a.totalUnits ? "口癖分析完成：检测到 " + a.fillerCount + " 处口癖" : "请先录入或载入口语转写"));
       });
 
       drillEls.transcript.addEventListener("input", () => saveDrillInput("transcript"));
@@ -2776,7 +2952,7 @@
         renderTimer();
         renderDrillAnalysis(drillEls.transcript.value);
         saveDrillState();
-        showToast("已载入虚构模拟口语样例并完成口癖分析");
+        showToast(draftProtectionError || "已载入虚构模拟口语样例并完成口癖分析");
       });
 
       drillEls.btnClear.addEventListener("click", () => {
@@ -2784,7 +2960,7 @@
         drillEls.transcript.value = "";
         renderDrillAnalysis("");
         saveDrillState();
-        showToast("已清空口语转写");
+        showToast(draftProtectionError || "已清空口语转写");
       });
 
       drillEls.btnSave.addEventListener("click", () => {
@@ -2806,7 +2982,7 @@
         drills = drills.slice(0, 50);
         const persisted = saveDrills();
         renderDrillHistory();
-        showToast(persisted ? "已保存本次演练（口癖 " + a.fillerCount + " 次）" : STORAGE_WRITE_FAILED);
+        showToast(persisted ? "已保存本次演练（口癖 " + a.fillerCount + " 次）" : (protectedSaveError || STORAGE_WRITE_FAILED));
       });
 
       function activateTab(tabId) {
@@ -2952,6 +3128,9 @@
 
       window.addEventListener("storage", (e) => {
         try { if (e.storageArea && e.storageArea !== window.localStorage) return; } catch { return; }
+        if (e.key === null || Object.keys(PROTECTED_STORAGE).some((key) => e.key === key || (typeof e.key === "string" && e.key.startsWith(key + ".unreadable.")))) {
+          renderUnreadableStorage();
+        }
         if (e.key === null || e.key === STORAGE_KEYS.entries) {
           syncEntriesFromStorage();
           renderDebriefDashboard();
@@ -2982,6 +3161,7 @@
       buildScoreSliders();
       syncPromptForm();
       renderDebriefDashboard();
+      renderUnreadableStorage();
     })();
   </script>
 </body>

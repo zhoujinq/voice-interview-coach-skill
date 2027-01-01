@@ -385,7 +385,7 @@ test("README and SKILL declare the current version and document drill bench and 
   const skill = fs.readFileSync(path.join(ROOT, "SKILL.md"), "utf8");
   const readme = fs.readFileSync(path.join(ROOT, "README.md"), "utf8");
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
-  assert.equal(pkg.version, "0.2.2");
+  assert.equal(pkg.version, "0.2.3");
   for (const doc of [skill, readme]) {
     assert.ok(doc.includes("**v" + pkg.version + "**"));
     assert.match(doc, /口语实战演练台/);
