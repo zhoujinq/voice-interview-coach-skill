@@ -2556,7 +2556,8 @@
         fromDrillNote: document.getElementById("from-drill-note")
       };
 
-      let drillState = Core.safeLoadStorage(storageGet(STORAGE_KEYS.drill), {});
+      let knownDrillRaw = storageGet(STORAGE_KEYS.drill);
+      let drillState = Core.safeLoadStorage(knownDrillRaw, {});
       if (!drillState || typeof drillState !== "object" || Array.isArray(drillState)) drillState = {};
       let drills = Core.sanitizeDrillList(Core.safeLoadStorage(storageGet(STORAGE_KEYS.drills), []));
       let drillDuration = Core.normalizeTimerPreset(drillState.durationSec || 30);
@@ -2564,14 +2565,77 @@
       let drillTickHandle = null;
       let lastDrillAnalysis = null;
 
-      function saveDrillState() {
+      let knownDrill = { question: "", transcript: "" };
+
+      function rememberDrillFields() {
+        knownDrill = { question: drillEls.question.value, transcript: drillEls.transcript.value };
+      }
+
+      function readRemoteDrill() {
+        let raw;
+        try { raw = localStorage.getItem(STORAGE_KEYS.drill); } catch { return null; }
+        if (raw === knownDrillRaw) return null;
+        // Removed drafts are empty. Ignore invalid data rather than clearing an open draft.
+        const loaded = raw === null ? {} : Core.safeLoadStorage(raw, null);
+        if (!loaded || typeof loaded !== "object" || Array.isArray(loaded)) return null;
+        return {
+          raw,
+          question: typeof loaded.question === "string" ? loaded.question : "",
+          transcript: typeof loaded.transcript === "string" ? loaded.transcript : ""
+        };
+      }
+
+      function setDrillField(field, value) {
+        const el = drillEls[field];
+        if (el.value !== value) el.value = value;
+      }
+
+      function syncDrillFromStorage() {
+        if (drillEls.question.value !== knownDrill.question || drillEls.transcript.value !== knownDrill.transcript) return false;
+        const remote = readRemoteDrill();
+        if (!remote) return false;
+        setDrillField("question", remote.question);
+        setDrillField("transcript", remote.transcript);
+        knownDrillRaw = remote.raw;
+        rememberDrillFields();
+        renderDrillAnalysis(drillEls.transcript.value);
+        return true;
+      }
+
+      function writeDrillState() {
         try {
-          storageSet(STORAGE_KEYS.drill, JSON.stringify({
+          const value = JSON.stringify({
             durationSec: drillDuration,
             question: drillEls.question.value,
             transcript: drillEls.transcript.value
-          }));
+          });
+          if (storageSet(STORAGE_KEYS.drill, value)) {
+            knownDrillRaw = value;
+            rememberDrillFields();
+          }
         } catch {}
+      }
+
+      function saveDrillState() {
+        try {
+          if (syncDrillFromStorage()) return true;
+          writeDrillState();
+        } catch {}
+        return false;
+      }
+
+      function saveDrillInput(field) {
+        try {
+          const remote = readRemoteDrill();
+          const other = field === "question" ? "transcript" : "question";
+          // Preserve changes from another tab to the field this page has not edited.
+          if (remote && drillEls[field].value !== knownDrill[field] && drillEls[other].value === knownDrill[other]) {
+            const previous = drillEls[other].value;
+            setDrillField(other, remote[other]);
+            if (other === "transcript" && drillEls[other].value !== previous) renderDrillAnalysis(drillEls.transcript.value);
+          }
+        } catch {}
+        saveDrillState();
       }
 
       function saveDrills() {
@@ -2620,7 +2684,7 @@
           drillDuration = Core.normalizeTimerPreset(btn.getAttribute("data-seconds"));
           drillClock.reset();
           stopDrillTicking();
-          saveDrillState();
+          if (saveDrillState()) writeDrillState();
           renderTimer();
         });
       });
@@ -2695,13 +2759,13 @@
       }
 
       drillEls.btnAnalyze.addEventListener("click", () => {
-        const a = renderDrillAnalysis(drillEls.transcript.value);
-        saveDrillState();
+        let a = renderDrillAnalysis(drillEls.transcript.value);
+        if (saveDrillState()) a = lastDrillAnalysis;
         showToast(a.totalUnits ? "口癖分析完成：检测到 " + a.fillerCount + " 处口癖" : "请先录入或载入口语转写");
       });
 
-      drillEls.transcript.addEventListener("input", saveDrillState);
-      drillEls.question.addEventListener("input", saveDrillState);
+      drillEls.transcript.addEventListener("input", () => saveDrillInput("transcript"));
+      drillEls.question.addEventListener("input", () => saveDrillInput("question"));
 
       drillEls.btnDemo.addEventListener("click", () => {
         drillEls.question.value = Core.DEMO_DRILL.question;
@@ -2819,6 +2883,7 @@
               if (event.results[i].isFinal) chunk += event.results[i][0].transcript;
             }
             if (chunk) {
+              syncDrillFromStorage();
               drillEls.transcript.value = (drillEls.transcript.value ? drillEls.transcript.value + " " : "") + chunk;
               saveDrillState();
             }
@@ -2895,6 +2960,9 @@
           drills = Core.sanitizeDrillList(Core.safeLoadStorage(storageGet(STORAGE_KEYS.drills), []));
           renderDrillHistory();
         }
+        if (e.key === null || e.key === STORAGE_KEYS.drill) {
+          syncDrillFromStorage();
+        }
         if (e.key === null || e.key === STORAGE_KEYS.config) {
           const loaded = Core.safeLoadStorage(storageGet(STORAGE_KEYS.config), null);
           promptConfig = loaded && typeof loaded === "object" && !Array.isArray(loaded)
@@ -2906,6 +2974,7 @@
 
       drillEls.question.value = typeof drillState.question === "string" ? drillState.question : "";
       drillEls.transcript.value = typeof drillState.transcript === "string" ? drillState.transcript : "";
+      rememberDrillFields();
       renderTimer();
       renderDrillAnalysis(drillEls.transcript.value);
       renderDrillHistory();
